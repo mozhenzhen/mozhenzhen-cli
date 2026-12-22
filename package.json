@@ -1,0 +1,41 @@
+{
+  "name": "mozhenzhen-cli",
+  "version": "0.1.0",
+  "description": "Lightweight, zero-dependency CLI to verify AI API relays (authenticity, hidden input, prompt caching, context window & coding-tool compatibility) via MoZhenZhen (模真真).",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "mzz": "./bin/mzz.mjs",
+    "mozhenzhen": "./bin/mzz.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "api-verification",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "openai",
+    "anthropic",
+    "relay",
+    "mozhenzhen"
+  ],
+  "homepage": "https://mozhenzhen.com/verify",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mozhenzhen/mozhenzhen-cli.git"
+  }
+}
