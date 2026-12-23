@@ -48,13 +48,17 @@
 
 > **Lập trường trung lập**: miễn phí cho người dùng · bản thân không bán dịch vụ AI · xếp hạng không thu phí · nguồn có thể đối chiếu
 
+> **Mozhenzhen không thu phí xác minh. Lệnh gọi API thực tế tiêu tốn hạn mức và nhà cung cấp có thể tính phí. Kiểm tra toàn diện và ngữ cảnh dài tốn nhiều hơn. So sánh trực tiếp dùng hạn mức của cả hai bên.**
+>
+> Nếu chưa chọn mô hình, hãy xác nhận gửi khóa để lấy danh sách rồi xác nhận bước kiểm tra. Nhấn Enter để hủy. Chỉ dùng `--yes` khi đồng ý trước.
+
 ---
 
 ## Vì sao nên kiểm định bằng dòng lệnh
 
 | Không phụ thuộc bên ngoài, mã nguồn minh bạch | Tự nhận diện cấu hình trên máy | Xác nhận che dữ liệu rõ ràng trước khi gửi | Kiểm tra toàn diện và so sánh ngang trên cùng màn hình |
 | :--- | :--- | :--- | :--- |
-| Không dùng bất kỳ gói npm bên thứ ba nào, chỉ dùng thư viện chuẩn tích hợp của Node.js ≥ 18, toàn bộ logic phân bố rõ ràng trong `bin/` và `lib/`, có thể đọc thẳng để kiểm toán trước khi dùng. | Hỗ trợ đọc biến môi trường hiện tại theo nhu cầu, Claude Code (`~/.claude/settings.json`), Codex (`~/.codex/config.toml`) và Gemini CLI (`~/.gemini/.env`), tự động lọc khóa giữ chỗ. | Trước khi gửi, hiển thị trên terminal tên miền đích và bản xem trước đã che dữ liệu (ví dụ `sk-a****5678`), chờ xác nhận bằng `[Y/n]`; ở môi trường không tương tác, nếu không truyền `--yes` sẽ từ chối gửi. | Hỗ trợ nhiều vòng lấy mẫu độc lập đối chiếu với mẫu chuẩn chính thức, dò đầu vào ẩn và dấu vết ẩn, đo thực tế tính phí bộ nhớ đệm và độ dài ngữ cảnh, kiểm tra tương thích công cụ lập trình và so sánh ngang song song hai nhà cung cấp. |
+| Không dùng bất kỳ gói npm bên thứ ba nào, chỉ dùng thư viện chuẩn tích hợp của Node.js ≥ 18, toàn bộ logic phân bố rõ ràng trong `bin/` và `lib/`, có thể đọc thẳng để kiểm toán trước khi dùng. | Hỗ trợ đọc biến môi trường hiện tại theo nhu cầu, Claude Code (`~/.claude/settings.json`), Codex (`~/.codex/config.toml`) và Gemini CLI (`~/.gemini/.env`), tự động lọc khóa giữ chỗ. | Trước khi gửi, hiển thị trên terminal tên miền đích và bản xem trước đã che dữ liệu (ví dụ `sk-a****5678`), chờ xác nhận bằng `[y/N]`; ở môi trường không tương tác, nếu không truyền `--yes` sẽ từ chối gửi. | Hỗ trợ nhiều vòng lấy mẫu độc lập đối chiếu với mẫu chuẩn chính thức, dò đầu vào ẩn và dấu vết ẩn, đo thực tế tính phí bộ nhớ đệm và độ dài ngữ cảnh, kiểm tra tương thích công cụ lập trình và so sánh ngang song song hai nhà cung cấp. |
 
 ---
 
@@ -87,18 +91,21 @@ npm link
 mzz verify --from-claude --full
 ```
 
+Kết quả trong thiết bị đầu cuối chỉ để minh họa.
+
 ```text
-Ready to submit verification to Mozhenzhen (https://mozhenzhen.com):
+Ready to submit verification to https://mozhenzhen.com:
   Config source : claude-settings
   Endpoint host : api.example.com
-  API Key       : sk-a****5678 (never stored or logged)
+  API Key       : sk-a****5678 (masked preview)
   Models        : claude-sonnet-4-6
   Plan          : Full Checkup
-Proceed? [Y/n] y
+Real API calls. Each provider may charge for usage. Full and extended checks use more tokens.
+Proceed? [y/N] y
   claude-sonnet-4-6: Lấy mẫu độc lập (40%)
   claude-sonnet-4-6: Hoàn tất (100%)
 
-=== Mozhenzhen Verification Report: MZZR20261223A01 ===
+=== Mozhenzhen Verification Report: EXAMPLE-A ===
 Provider : RelayExampleA (default)
 Model    : Claude Sonnet 4.6  [Full Checkup]
 Verdict  : Danh tính khớp (model 98/100, brand 100/100)
@@ -110,7 +117,7 @@ Cache    : normal (96%)
 Context  : 200K Đạt
 Thinking : Chữ ký hợp lệ
 Clients  : Claude Code: OK | Cursor: OK
-Report   : https://mozhenzhen.com/reports/MZZR20261223A01
+Report   : …
 ```
 
 ---
@@ -120,7 +127,7 @@ Report   : https://mozhenzhen.com/reports/MZZR20261223A01
 ```mermaid
 flowchart LR
     A["Đọc tham số hoặc cấu hình cục bộ<br/>--url/--key hoặc --from-claude/--from-codex/--from-gemini/--from-env"] --> B["Xem trước và xác nhận bản đã che thông tin cục bộ<br/>Hiển thị host và sk-a****5678, không ghi đĩa, không ghi log"]
-    B -->|"Sau khi người dùng xác nhận [Y/n], kết nối HTTPS trực tiếp"| C["POST mozhenzhen.com/api/mzz/verification-jobs<br/>Chỉ lần gửi kiểm định hiện tại mang theo khóa"]
+    B -->|"Sau khi người dùng xác nhận [y/N], kết nối HTTPS trực tiếp"| C["POST /api/mzz/verification-models (0–1)<br/>POST /api/mzz/verification-jobs"]
     C --> D["Bộ máy kiểm định Mozhenzhen<br/>Nhiều vòng lấy mẫu độc lập và so sánh với mẫu chuẩn chính thức"]
     D -->|"Chỉ dùng status_token để hỏi tiến độ"| E["Tóm tắt có cấu trúc trên terminal và báo cáo công khai đã che thông tin<br/>https://mozhenzhen.com/reports/..."]
 ```
@@ -139,7 +146,7 @@ mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claud
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full
 
 # Kiểm tra thêm các mức ngữ cảnh siêu dài 400K / 1M và xuất định dạng JSON (thuận tiện tích hợp script hoặc CI)
-mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --yes --json
+mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --json
 
 # Kiểm định đồng thời nhiều mô hình (phân tách bằng dấu phẩy); khi bỏ qua --model sẽ liệt kê trước các mô hình có thể kiểm định tại endpoint để chọn tương tác
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6,claude-opus-4-6
@@ -155,19 +162,19 @@ mzz verify --from-env
 
 ```bash
 # So sánh trực tiếp 2–3 báo cáo công khai đã có (hỗ trợ ID báo cáo hoặc URL báo cáo đầy đủ)
-mzz compare MZZR20261223A01 MZZR20261223B02
+mzz compare MZZR20261223124529D8FACE MZZR202612231134494DC436
 
 # Kiểm định song song cùng một mô hình với hai nhà cung cấp API, sau khi kết thúc tự động xuất bảng so sánh trên terminal và liên kết so sánh cùng màn hình trên web
 mzz compare \
   --url-a https://relay-a.example/v1 --key-a sk-key-a \
   --url-b https://relay-b.example/v1 --key-b sk-key-b \
-  --model claude-sonnet-4-6 --full --yes
+  --model claude-sonnet-4-6 --full
 ```
 
-Ví dụ kết quả bảng so sánh trên terminal:
+Không cần khóa để đọc báo cáo công khai. Kết quả trong thiết bị đầu cuối chỉ để minh họa.
 
 ```text
-Report ID      | MZZR20261223A01         | MZZR20261223B02
+Report ID      | EXAMPLE-A               | EXAMPLE-B
 ---------------+-------------------------+--------------------------
 Provider       | RelayExampleA (default) | RelayExampleB (discount)
 Model          | Claude Sonnet 4.6       | Claude Sonnet 4.6
@@ -181,14 +188,14 @@ Context Window | 200K Đạt                | 128K Đạt
 Thinking/Sig   | Chữ ký hợp lệ           | Chữ ký hợp lệ
 Vision / PDF   | -                       | -
 
-Side-by-side web view: https://mozhenzhen.com/reports/compare?ids=MZZR20261223A01,MZZR20261223B02
+Side-by-side web view: …
 ```
 
 ### 3. Đọc bất kỳ báo cáo công khai nào ngay trên terminal (`mzz report`)
 
 ```bash
-mzz report MZZR20261223A01
-mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
+mzz report MZZR20261223124529D8FACE
+mzz report https://mozhenzhen.com/reports/MZZR20261223124529D8FACE --json
 ```
 
 <details>
@@ -208,7 +215,7 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 | `--from-claude` | Đọc endpoint, khóa và mô hình mặc định từ `~/.claude/settings.json` trên máy |
 | `--from-codex` | Đọc từ `~/.codex/config.toml` trên máy và biến môi trường `env_key` tương ứng (tự động nhận diện `wire_api = "responses"`) |
 | `--from-gemini` | Đọc từ `~/.gemini/.env` trên máy và biến môi trường tương ứng |
-| `--yes`, `-y` | Bỏ qua xác nhận `[Y/n]` tương tác (dùng cho script hoặc CI) |
+| `--yes`, `-y` | Bỏ qua xác nhận `[y/N]` tương tác (dùng cho script hoặc CI) |
 | `--json` | Xuất kết quả dạng JSON có cấu trúc ra `stdout` |
 | `--site <url>` | Ghi đè địa chỉ trang Mozhenzhen (mặc định `https://mozhenzhen.com`, cũng có thể ghi đè qua biến môi trường `MZZ_SITE_URL` / `MZZ_API_BASE`) |
 | `-h`, `--help` | In thông tin trợ giúp đầy đủ của lệnh |
@@ -220,17 +227,19 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 ## Bảo mật, quyền riêng tư và tiêu chí kiểm định
 
 - **Tách biệt hoàn toàn với MCP chỉ đọc không cần khóa**: MCP công khai của Mozhenzhen ([`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill) / `https://mozhenzhen.com/api/mzz/mcp`) giữ 100% không cần khóa, thuần chỉ đọc. CLI này là client kiểm định chủ động độc lập, chỉ khi bạn chạy `mzz verify` hoặc `mzz compare` trực tuyến, nó mới kết nối trực tiếp qua HTTPS tới `https://mozhenzhen.com/api/mzz/verification-jobs` (nếu bỏ qua `--model`, trước tiên sẽ gọi `/api/mzz/verification-models` để lấy danh sách mô hình có thể kiểm định dưới endpoint đó).
-- **Xác nhận che dữ liệu rõ ràng và chặn ở môi trường không TTY**: Khi dùng `--from-claude`, `--from-codex`, `--from-gemini` hoặc `--from-env`, CLI chỉ đọc nguồn duy nhất mà bạn chỉ định rõ ràng, tự động lọc các khóa giữ chỗ thường gặp; trước khi gửi sẽ hiển thị trên `stderr` tên miền đích và bản xem trước khóa đã che (`sk-a****5678`), terminal tương tác cần xác nhận bằng `[Y/n]`, ở môi trường không TTY nếu không truyền rõ ràng `--yes` sẽ dừng ngay, ngăn ngừa lộ khóa ngoài ý muốn.
+- **Xác nhận che dữ liệu rõ ràng và chặn ở môi trường không TTY**: Khi dùng `--from-claude`, `--from-codex`, `--from-gemini` hoặc `--from-env`, CLI chỉ đọc nguồn duy nhất mà bạn chỉ định rõ ràng, tự động lọc các khóa giữ chỗ thường gặp; trước khi gửi sẽ hiển thị trên `stderr` tên miền đích và bản xem trước khóa đã che (`sk-a****5678`), terminal tương tác cần xác nhận bằng `[y/N]`, ở môi trường không TTY nếu không truyền rõ ràng `--yes` sẽ dừng ngay, ngăn ngừa lộ khóa ngoài ý muốn.
 - **Không ghi xuống đĩa, báo cáo công khai tự động che dữ liệu**: công cụ này không ghi API Key vào bất kỳ tệp hay log cục bộ nào; việc hỏi tiến độ sau khi gửi nhiệm vụ chỉ mang `status_token` của lần đó, không gửi lại khóa; báo cáo kiểm định công khai được tạo sẽ tự động ẩn API Key, đường dẫn endpoint gốc và nội dung hội thoại mẫu gốc. Với những nhà cung cấp API chưa quen, vẫn nên dùng API Key số dư thấp hoặc API Key chuyên dụng để thử nghiệm.
 - **Tiêu chí kiểm định chặt chẽ và khách quan**: kiểm định dựa trên **nhiều vòng lấy mẫu độc lập** đối chiếu với **mẫu chuẩn chính thức**; kết luận phân biệt chặt chẽ giữa "danh tính khớp", "danh tính không khớp" và "không thể xác định", khi phát hiện "danh tính không khớp" chỉ trình bày trung thực kết luận công khai, không suy đoán vô căn cứ về mô hình nền tảng, cũng không công bố điểm đánh giá độ trễ hay độ ổn định của nhà cung cấp API.
 
 ---
 ## Hệ sinh thái mã nguồn mở Mozhenzhen
 
+> **Dữ liệu ngày · 2026-12-23** · [Bảng dữ liệu cập nhật hằng ngày](https://github.com/mozhenzhen/ai-pricing-and-free-quota/tree/main/data)
+
 | Kho / Lối vào | Định vị | Trường hợp sử dụng |
 | :--- | :--- | :--- |
 | **[`mozhenzhen/mozhenzhen`](https://github.com/mozhenzhen)** | Trang chủ thương hiệu | Tìm hiểu nhanh toàn bộ năng lực của Mozhenzhen (bao gồm `10,900+` nhà cung cấp API và `1,300+` hồ sơ mô hình công khai) và lối vào hợp tác với đối tác mã nguồn mở |
-| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | Kho dữ liệu so sánh giá công khai đồng bộ hàng ngày | Tra cứu `141` gói cước đang bán, `124` hạn mức miễn phí chính thức, `102` relay miễn phí và `30` bảng dữ liệu hạn mức cloud khởi nghiệp không cổ phần |
+| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | Kho dữ liệu so sánh giá công khai đồng bộ hàng ngày | Tra cứu `143` gói cước đang bán, `124` hạn mức miễn phí chính thức, `103` relay miễn phí và `30` bảng dữ liệu hạn mức cloud khởi nghiệp không cổ phần |
 | **[`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill)** | Agent Skill và MCP chính thức | Tích hợp `22` công cụ truy vấn công khai chỉ đọc, không cần khóa cho Claude Code / Cursor / Codex / OpenClaw |
 | **[`mozhenzhen.com/verify`](https://mozhenzhen.com/vi/verify)** | Kiểm định mô hình bản web và so sánh báo cáo | Khởi tạo kiểm định mô hình ngay trên trình duyệt hoặc mở [so sánh báo cáo trên cùng màn hình](https://mozhenzhen.com/vi/reports/compare) để chia sẻ với nhóm |
 

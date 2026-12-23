@@ -48,13 +48,17 @@
 
 > **中立立场**：对用户免费 · 自身不卖 AI 服务 · 排名不收钱 · 来源可核对
 
+> **模真真不收验真费。实际调用会消耗你的接口额度，中转服务商可能扣费。全面体检和超长上下文用量更大，双站对比会分别消耗两家的额度。**
+>
+> 未选模型时，先确认发送密钥查询列表，再确认验真。直接回车取消，只有明确授权时才用 `--yes` 跳过确认。
+
 ---
 
 ## 为什么用命令行验真
 
 | 零外部依赖，源码透明 | 本机配置自动识别 | 发送前显式脱敏确认 | 全面体检与同屏横比 |
 | :--- | :--- | :--- | :--- |
-| 不引入任何第三方 npm 包，仅用 Node.js ≥ 18 内置标准库，全部逻辑清晰分布于 `bin/` 与 `lib/`，使用前可直接通读审计。 | 支持按需读取当前环境变量、Claude Code（`~/.claude/settings.json`）、Codex（`~/.codex/config.toml`）与 Gemini CLI（`~/.gemini/.env`），自动过滤占位符密钥。 | 发送前先在终端展示目标域名与脱敏预览（如 `sk-a****5678`），等待 `[Y/n]` 确认；非交互环境未传 `--yes` 直接拒绝发送。 | 支持多轮独立采样比对官方基准样本、隐藏输入与隐形水印排查、缓存计费与上下文长度实测、编程工具兼容检测及双站并发横比。 |
+| 不引入任何第三方 npm 包，仅用 Node.js ≥ 18 内置标准库，全部逻辑清晰分布于 `bin/` 与 `lib/`，使用前可直接通读审计。 | 支持按需读取当前环境变量、Claude Code（`~/.claude/settings.json`）、Codex（`~/.codex/config.toml`）与 Gemini CLI（`~/.gemini/.env`），自动过滤占位符密钥。 | 发送前先在终端展示目标域名与脱敏预览（如 `sk-a****5678`），等待 `[y/N]` 确认；非交互环境未传 `--yes` 直接拒绝发送。 | 支持多轮独立采样比对官方基准样本、隐藏输入与隐形水印排查、缓存计费与上下文长度实测、编程工具兼容检测及双站并发横比。 |
 
 ---
 
@@ -87,18 +91,21 @@ npm link
 mzz verify --from-claude --full
 ```
 
+下方终端输出为模拟示例。
+
 ```text
-Ready to submit verification to Mozhenzhen (https://mozhenzhen.com):
+Ready to submit verification to https://mozhenzhen.com:
   Config source : claude-settings
   Endpoint host : api.example.com
-  API Key       : sk-a****5678 (never stored or logged)
+  API Key       : sk-a****5678 (masked preview)
   Models        : claude-sonnet-4-6
   Plan          : Full Checkup
-Proceed? [Y/n] y
+Real API calls. Each provider may charge for usage. Full and extended checks use more tokens.
+Proceed? [y/N] y
   claude-sonnet-4-6: 独立采样 (40%)
   claude-sonnet-4-6: 完成 (100%)
 
-=== Mozhenzhen Verification Report: MZZR20261223A01 ===
+=== Mozhenzhen Verification Report: EXAMPLE-A ===
 Provider : RelayExampleA (default)
 Model    : Claude Sonnet 4.6  [Full Checkup]
 Verdict  : 身份一致 (model 98/100, brand 100/100)
@@ -110,7 +117,7 @@ Cache    : normal (96%)
 Context  : 200K 通过
 Thinking : 签名正常
 Clients  : Claude Code: OK | Cursor: OK
-Report   : https://mozhenzhen.com/reports/MZZR20261223A01
+Report   : …
 ```
 
 ---
@@ -120,7 +127,7 @@ Report   : https://mozhenzhen.com/reports/MZZR20261223A01
 ```mermaid
 flowchart LR
     A["本地参数或配置读取<br/>--url/--key 或 --from-claude/--from-codex/--from-gemini/--from-env"] --> B["本地脱敏预览与确认<br/>展示 host 与 sk-a****5678，不落盘、不写日志"]
-    B -->|"用户确认 [Y/n] 后 HTTPS 直连"| C["POST mozhenzhen.com/api/mzz/verification-jobs<br/>仅当次验真提交携带密钥"]
+    B -->|"用户确认 [y/N] 后 HTTPS 直连"| C["POST /api/mzz/verification-models (0–1)<br/>POST /api/mzz/verification-jobs"]
     C --> D["模真真验真引擎<br/>多轮独立采样比对官方基准样本"]
     D -->|"仅用 status_token 轮询进度"| E["终端结构化摘要与脱敏公开报告<br/>https://mozhenzhen.com/reports/..."]
 ```
@@ -139,7 +146,7 @@ mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claud
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full
 
 # 加测 400K / 1M 超长上下文档位，并以 JSON 格式输出（便于接入脚本或 CI）
-mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --yes --json
+mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --json
 
 # 同时验多个模型（逗号分隔）；省略 --model 时将先列出端点下的可验模型供交互选择
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6,claude-opus-4-6
@@ -155,19 +162,19 @@ mzz verify --from-env
 
 ```bash
 # 直接对比 2–3 份已有公开报告（支持报告 ID 或完整报告 URL）
-mzz compare MZZR20261223A01 MZZR20261223B02
+mzz compare MZZR20261223124529D8FACE MZZR202612231134494DC436
 
 # 并行对两家中转服务商测同一模型，结束后自动输出终端对比表与网页同屏对比链接
 mzz compare \
   --url-a https://relay-a.example/v1 --key-a sk-key-a \
   --url-b https://relay-b.example/v1 --key-b sk-key-b \
-  --model claude-sonnet-4-6 --full --yes
+  --model claude-sonnet-4-6 --full
 ```
 
-终端对比表输出示例：
+公开报告可直接读取，无需密钥。下方终端输出为模拟示例。
 
 ```text
-Report ID        | MZZR20261223A01           | MZZR20261223B02
+Report ID        | EXAMPLE-A                 | EXAMPLE-B
 -----------------+---------------------------+---------------------------
 Provider         | RelayExampleA (default)   | RelayExampleB (discount)
 Model            | Claude Sonnet 4.6         | Claude Sonnet 4.6
@@ -181,14 +188,14 @@ Context Window   | 200K 通过                 | 128K 通过
 Thinking/Sig     | 签名正常                  | 签名正常
 Vision / PDF     | -                         | -
 
-Side-by-side web view: https://mozhenzhen.com/reports/compare?ids=MZZR20261223A01,MZZR20261223B02
+Side-by-side web view: …
 ```
 
 ### 3. 在终端读取任意公开报告（`mzz report`）
 
 ```bash
-mzz report MZZR20261223A01
-mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
+mzz report MZZR20261223124529D8FACE
+mzz report https://mozhenzhen.com/reports/MZZR20261223124529D8FACE --json
 ```
 
 <details>
@@ -208,7 +215,7 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 | `--from-claude` | 从本机 `~/.claude/settings.json` 读取端点、密钥与默认模型 |
 | `--from-codex` | 从本机 `~/.codex/config.toml` 与对应 `env_key` 环境变量读取（自动识别 `wire_api = "responses"`） |
 | `--from-gemini` | 从本机 `~/.gemini/.env` 与对应环境变量读取 |
-| `--yes`, `-y` | 跳过交互式 `[Y/n]` 确认（用于脚本或 CI） |
+| `--yes`, `-y` | 跳过交互式 `[y/N]` 确认（用于脚本或 CI） |
 | `--json` | 以结构化 JSON 输出结果到 `stdout` |
 | `--site <url>` | 覆盖模真真站点地址（默认 `https://mozhenzhen.com`，也可通过 `MZZ_SITE_URL` / `MZZ_API_BASE` 环境变量覆盖） |
 | `-h`, `--help` | 打印完整命令帮助信息 |
@@ -220,7 +227,7 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 ## 安全、隐私与验真口径
 
 - **与免密钥只读 MCP 严格隔离**：模真真公开 MCP（[`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill) / `https://mozhenzhen.com/api/mzz/mcp`）保持 100% 免密钥、纯只读。本 CLI 是独立的主动验真客户端，仅在你运行 `mzz verify` 或在线 `mzz compare` 时，通过 HTTPS 直连 `https://mozhenzhen.com/api/mzz/verification-jobs`（若省略 `--model`，会先调用 `/api/mzz/verification-models` 拉取该端点下的可验模型列表）。
-- **显式脱敏确认与非 TTY 拦截**：使用 `--from-claude`、`--from-codex`、`--from-gemini` 或 `--from-env` 时，CLI 仅读取你明确指定的单一来源，自动过滤常见占位符密钥；发送前会在 `stderr` 展示目标域名与脱敏密钥预览（`sk-a****5678`），交互终端需确认 `[Y/n]`，非 TTY 环境下若未显式传入 `--yes` 会直接中止，防止意外外传密钥。
+- **显式脱敏确认与非 TTY 拦截**：使用 `--from-claude`、`--from-codex`、`--from-gemini` 或 `--from-env` 时，CLI 仅读取你明确指定的单一来源，自动过滤常见占位符密钥；发送前会在 `stderr` 展示目标域名与脱敏密钥预览（`sk-a****5678`），交互终端需确认 `[y/N]`，非 TTY 环境下若未显式传入 `--yes` 会直接中止，防止意外外传密钥。
 - **不落盘、公开报告自动脱敏**：本工具不会把 API Key 写入任何本地文件或日志；提交任务后的进度轮询仅携带当次 `status_token`，不再重复发送密钥；生成的公开验真报告会自动隐藏 API Key、原始端点路径以及原始采样对话内容。针对不熟悉的中转服务商，仍建议使用低余额或专用测试 API Key。
 - **严谨客观的验真口径**：验真基于**多轮独立采样**与**官方基准样本**比对；结论严格区分「身份一致」「身份不符」与「无法判断」，验出「身份不符」时仅如实呈现公开结论，不对底层型号作无依据猜测，亦不公布中转服务商时延或稳定性评分。
 
@@ -228,10 +235,12 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 
 ## 模真真开源生态
 
+> **数据快照 · 2026-12-23** · [每日更新的数据表](https://github.com/mozhenzhen/ai-pricing-and-free-quota/tree/main/data)
+
 | 仓库 / 入口 | 定位 | 适用场景 |
 | :--- | :--- | :--- |
 | **[`mozhenzhen/mozhenzhen`](https://github.com/mozhenzhen)** | 品牌主页 | 快速了解模真真全站能力（覆盖 `10,900+` 中转服务商与 `1,300+` 公开模型档案）与开源伙伴合作入口 |
-| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | 每日同步公开比价数据仓 | 查阅 `141` 款在售套餐、`124` 项官方免费额度、`102` 个公益站与 `30` 项无股权创业云额度数据表 |
+| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | 每日同步公开比价数据仓 | 查阅 `143` 款在售套餐、`124` 项官方免费额度、`103` 个公益站与 `30` 项无股权创业云额度数据表 |
 | **[`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill)** | 官方 Agent Skill 与 MCP | 为 Claude Code / Cursor / Codex / OpenClaw 接入 `22` 项免密钥只读公开查询工具 |
 | **[`mozhenzhen.com/verify`](https://mozhenzhen.com/verify)** | 网页版模型验真与报告对比 | 在浏览器发起模型验真或打开 [报告同屏对比](https://mozhenzhen.com/reports/compare) 分享给团队 |
 

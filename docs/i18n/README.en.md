@@ -48,13 +48,17 @@
 
 > **Neutral stance**: Free for users · We do not sell AI services ourselves · Rankings are not paid for · Sources are verifiable
 
+> **Mozhenzhen charges no verification fee. Live checks use your API quota and your provider may charge you. Full and extended checks use more tokens. Comparing two live endpoints uses both accounts.**
+>
+> Without a selected model, confirm sending your key to list models, then confirm verification separately. Enter cancels. Use `--yes` only to authorize these steps in advance.
+
 ---
 
 ## Why use CLI verification
 
 | Zero external dependencies, transparent source | Automatic local config detection | Explicit redacted confirmation before sending | Full inspection and side-by-side comparison |
 | :--- | :--- | :--- | :--- |
-| No third-party npm packages are introduced; only the Node.js ≥ 18 built-in standard library is used. All logic is clearly distributed across `bin/` and `lib/`, so you can read and audit it directly before use. | Optionally reads the current environment variables, Claude Code (`~/.claude/settings.json`), Codex (`~/.codex/config.toml`), and Gemini CLI (`~/.gemini/.env`), and automatically filters out placeholder keys. | Before sending, displays the target domain and a redacted preview (e.g. `sk-a****5678`) in the terminal and waits for `[Y/n]` confirmation; in non-interactive environments, it refuses to send directly if `--yes` is not passed. | Supports multi-round independent sampling against official reference baselines, hidden-input and invisible-watermark checks, cache billing and context-length testing, coding-tool compatibility detection, and concurrent side-by-side comparison of two providers. |
+| No third-party npm packages are introduced; only the Node.js ≥ 18 built-in standard library is used. All logic is clearly distributed across `bin/` and `lib/`, so you can read and audit it directly before use. | Optionally reads the current environment variables, Claude Code (`~/.claude/settings.json`), Codex (`~/.codex/config.toml`), and Gemini CLI (`~/.gemini/.env`), and automatically filters out placeholder keys. | Before sending, displays the target domain and a redacted preview (e.g. `sk-a****5678`) in the terminal and waits for `[y/N]` confirmation; in non-interactive environments, it refuses to send directly if `--yes` is not passed. | Supports multi-round independent sampling against official reference baselines, hidden-input and invisible-watermark checks, cache billing and context-length testing, coding-tool compatibility detection, and concurrent side-by-side comparison of two providers. |
 
 ---
 
@@ -87,18 +91,21 @@ npm link
 mzz verify --from-claude --full
 ```
 
+The terminal output below is illustrative.
+
 ```text
-Ready to submit verification to Mozhenzhen (https://mozhenzhen.com):
+Ready to submit verification to https://mozhenzhen.com:
   Config source : claude-settings
   Endpoint host : api.example.com
-  API Key       : sk-a****5678 (never stored or logged)
+  API Key       : sk-a****5678 (masked preview)
   Models        : claude-sonnet-4-6
   Plan          : Full Checkup
-Proceed? [Y/n] y
+Real API calls. Each provider may charge for usage. Full and extended checks use more tokens.
+Proceed? [y/N] y
   claude-sonnet-4-6: Sampling (40%)
   claude-sonnet-4-6: Done (100%)
 
-=== Mozhenzhen Verification Report: MZZR20261223A01 ===
+=== Mozhenzhen Verification Report: EXAMPLE-A ===
 Provider : RelayExampleA (default)
 Model    : Claude Sonnet 4.6  [Full Checkup]
 Verdict  : Identity Matched (model 98/100, brand 100/100)
@@ -110,7 +117,7 @@ Cache    : normal (96%)
 Context  : 200K Passed
 Thinking : Signature OK
 Clients  : Claude Code: OK | Cursor: OK
-Report   : https://mozhenzhen.com/reports/MZZR20261223A01
+Report   : …
 ```
 
 ---
@@ -120,7 +127,7 @@ Report   : https://mozhenzhen.com/reports/MZZR20261223A01
 ```mermaid
 flowchart LR
     A["Read local parameters or configuration<br/>--url/--key or --from-claude/--from-codex/--from-gemini/--from-env"] --> B["Local redacted preview and confirmation<br/>Shows host and sk-a****5678, no disk writes, no logs"]
-    B -->|"Direct HTTPS after user confirms [Y/n]"| C["POST mozhenzhen.com/api/mzz/verification-jobs<br/>Key is sent only with this verification submission"]
+    B -->|"Direct HTTPS after user confirms [y/N]"| C["POST /api/mzz/verification-models (0–1)<br/>POST /api/mzz/verification-jobs"]
     C --> D["Mozhenzhen verification engine<br/>Multiple rounds of independent sampling against official baseline samples"]
     D -->|"Poll progress using only status_token"| E["Structured terminal summary and redacted public report<br/>https://mozhenzhen.com/reports/..."]
 ```
@@ -139,7 +146,7 @@ mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claud
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full
 
 # Also tests 400K / 1M ultra-long context tiers and outputs JSON (easy to integrate with scripts or CI)
-mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --yes --json
+mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --json
 
 # Verify multiple models at once (comma-separated); if --model is omitted, lists verifiable models under the endpoint for interactive selection
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6,claude-opus-4-6
@@ -155,19 +162,19 @@ mzz verify --from-env
 
 ```bash
 # Directly compare 2–3 existing public reports (supports report ID or full report URL)
-mzz compare MZZR20261223A01 MZZR20261223B02
+mzz compare MZZR20261223124529D8FACE MZZR202612231134494DC436
 
 # Test the same model on two API relay providers in parallel; automatically outputs a terminal comparison table and a side-by-side web comparison link
 mzz compare \
   --url-a https://relay-a.example/v1 --key-a sk-key-a \
   --url-b https://relay-b.example/v1 --key-b sk-key-b \
-  --model claude-sonnet-4-6 --full --yes
+  --model claude-sonnet-4-6 --full
 ```
 
-Sample terminal comparison table output:
+Public reports need no key. The terminal output below is illustrative.
 
 ```text
-Report ID      | MZZR20261223A01         | MZZR20261223B02
+Report ID      | EXAMPLE-A               | EXAMPLE-B
 ---------------+-------------------------+--------------------------
 Provider       | RelayExampleA (default) | RelayExampleB (discount)
 Model          | Claude Sonnet 4.6       | Claude Sonnet 4.6
@@ -181,14 +188,14 @@ Context Window | 200K Passed             | 128K Passed
 Thinking/Sig   | Signature OK            | Signature OK
 Vision / PDF   | -                       | -
 
-Side-by-side web view: https://mozhenzhen.com/reports/compare?ids=MZZR20261223A01,MZZR20261223B02
+Side-by-side web view: …
 ```
 
 ### 3. Read any public report in the terminal (`mzz report`)
 
 ```bash
-mzz report MZZR20261223A01
-mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
+mzz report MZZR20261223124529D8FACE
+mzz report https://mozhenzhen.com/reports/MZZR20261223124529D8FACE --json
 ```
 
 <details>
@@ -208,7 +215,7 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 | `--from-claude` | Read endpoint, key, and default model from local `~/.claude/settings.json` |
 | `--from-codex` | Read from local `~/.codex/config.toml` and the corresponding `env_key` environment variable (automatically recognizes `wire_api = "responses"`) |
 | `--from-gemini` | Read from local `~/.gemini/.env` and the corresponding environment variables |
-| `--yes`, `-y` | Skip interactive `[Y/n]` confirmation (for scripts or CI) |
+| `--yes`, `-y` | Skip interactive `[y/N]` confirmation (for scripts or CI) |
 | `--json` | Output results as structured JSON to `stdout` |
 | `--site <url>` | Override the Mozhenzhen site address (default `https://mozhenzhen.com`; can also be overridden via the `MZZ_SITE_URL` / `MZZ_API_BASE` environment variables) |
 | `-h`, `--help` | Print full command help information |
@@ -220,17 +227,19 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 ## Security, privacy, and verification methodology
 
 - **Strictly isolated from the keyless read-only MCP**: Mozhenzhen's public MCP ([`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill) / `https://mozhenzhen.com/api/mzz/mcp`) remains 100% keyless and purely read-only. This CLI is an independent active verification client; only when you run `mzz verify` or the online `mzz compare` does it connect directly to `https://mozhenzhen.com/api/mzz/verification-jobs` over HTTPS (if `--model` is omitted, it first calls `/api/mzz/verification-models` to fetch the list of verifiable models under that endpoint).
-- **Explicit redacted confirmation and non-TTY interception**: When using `--from-claude`, `--from-codex`, `--from-gemini`, or `--from-env`, the CLI reads only the single source you explicitly specify and automatically filters out common placeholder keys; before sending, it displays the target domain and a redacted key preview (`sk-a****5678`) in `stderr`. The interactive terminal requires confirmation `[Y/n]`; in non-TTY environments, if `--yes` is not explicitly passed, it aborts directly to prevent accidental key leakage.
+- **Explicit redacted confirmation and non-TTY interception**: When using `--from-claude`, `--from-codex`, `--from-gemini`, or `--from-env`, the CLI reads only the single source you explicitly specify and automatically filters out common placeholder keys; before sending, it displays the target domain and a redacted key preview (`sk-a****5678`) in `stderr`. The interactive terminal requires confirmation `[y/N]`; in non-TTY environments, if `--yes` is not explicitly passed, it aborts directly to prevent accidental key leakage.
 - **No disk writes, automatic redaction in public reports**: This tool does not write API Keys to any local file or log; progress polling after task submission carries only the current `status_token` and does not resend the key; generated public verification reports automatically hide API Keys, raw endpoint paths, and raw sampled conversation content. For unfamiliar API relay providers, we still recommend using a low-balance or dedicated test API Key.
 - **Rigorous and objective verification methodology**: Verification is based on **multi-round independent sampling** compared against **official reference baselines**; conclusions strictly distinguish between "Identity Matched", "Identity Mismatched", and "Inconclusive". When "Identity Mismatched" is detected, only the public conclusion is presented factually, with no unfounded speculation about the underlying model, and no latency or stability scores for API relay providers are published.
 
 ---
 ## Mozhenzhen Open-Source Ecosystem
 
+> **Snapshot · 2026-12-23** · [Daily data tables](https://github.com/mozhenzhen/ai-pricing-and-free-quota/tree/main/data)
+
 | Repository / Entry | Positioning | Use Cases |
 | :--- | :--- | :--- |
 | **[`mozhenzhen/mozhenzhen`](https://github.com/mozhenzhen)** | Brand homepage | Quickly learn about Mozhenzhen's full-site capabilities (covering `10,900+` API relay providers and `1,300+` public model profiles) and the entry point for open-source partner collaboration |
-| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | Public price comparison data repository synchronized daily | View data tables for `141` on-sale plans, `124` official free quotas, `102` free relays, and `30` equity-free startup cloud credits |
+| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | Public price comparison data repository synchronized daily | View data tables for `143` on-sale plans, `124` official free quotas, `103` free relays, and `30` equity-free startup cloud credits |
 | **[`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill)** | Official Agent Skill and MCP | Connect `22` key-free, read-only public query tools to Claude Code / Cursor / Codex / OpenClaw |
 | **[`mozhenzhen.com/verify`](https://mozhenzhen.com/en/verify)** | Web-based model verification and report comparison | Start model verification in the browser or open [side-by-side report comparison](https://mozhenzhen.com/en/reports/compare) to share with your team |
 

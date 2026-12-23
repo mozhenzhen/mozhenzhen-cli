@@ -48,13 +48,17 @@
 
 > **Position neutre** : gratuit pour les utilisateurs · ne vend pas lui-même de services IA · classements non payants · sources vérifiables
 
+> **Mozhenzhen ne facture pas la vérification. Les appels réels consomment votre quota API et votre fournisseur peut les facturer. Les tests complets ou en contexte long consomment davantage. Une comparaison en direct utilise les deux comptes.**
+>
+> Sans modèle sélectionné, confirmez l’envoi de la clé pour obtenir la liste, puis la vérification. Entrée annule. Utilisez `--yes` uniquement pour donner votre accord à l’avance.
+
 ---
 
 ## Pourquoi vérifier en ligne de commande
 
 | Zéro dépendance externe, code source transparent | Détection automatique de la configuration locale | Confirmation explicite de masquage avant envoi | Bilan complet et comparaison côte à côte |
 | :--- | :--- | :--- | :--- |
-| Aucun paquet npm tiers n'est importé : seules les bibliothèques standard intégrées à Node.js ≥ 18 sont utilisées, toute la logique étant clairement répartie entre `bin/` et `lib/`, que vous pouvez lire et auditer avant usage. | Lecture à la demande des variables d'environnement courantes, de Claude Code (`~/.claude/settings.json`), Codex (`~/.codex/config.toml`) et Gemini CLI (`~/.gemini/.env`), avec filtrage automatique des clés de type placeholder. | Avant l'envoi, affichage dans le terminal du domaine cible et d'un aperçu masqué (par ex. `sk-a****5678`), puis attente de la confirmation `[Y/n]` ; en environnement non interactif, l'envoi est refusé si `--yes` n'est pas fourni. | Comparaison par échantillonnage indépendant multi-tours avec les échantillons de référence officiels, détection d'entrées cachées et de filigranes invisibles, mesures de facturation du cache et de longueur de contexte, tests de compatibilité avec les outils de programmation et comparaison simultanée de deux sites. |
+| Aucun paquet npm tiers n'est importé : seules les bibliothèques standard intégrées à Node.js ≥ 18 sont utilisées, toute la logique étant clairement répartie entre `bin/` et `lib/`, que vous pouvez lire et auditer avant usage. | Lecture à la demande des variables d'environnement courantes, de Claude Code (`~/.claude/settings.json`), Codex (`~/.codex/config.toml`) et Gemini CLI (`~/.gemini/.env`), avec filtrage automatique des clés de type placeholder. | Avant l'envoi, affichage dans le terminal du domaine cible et d'un aperçu masqué (par ex. `sk-a****5678`), puis attente de la confirmation `[y/N]` ; en environnement non interactif, l'envoi est refusé si `--yes` n'est pas fourni. | Comparaison par échantillonnage indépendant multi-tours avec les échantillons de référence officiels, détection d'entrées cachées et de filigranes invisibles, mesures de facturation du cache et de longueur de contexte, tests de compatibilité avec les outils de programmation et comparaison simultanée de deux sites. |
 
 ---
 
@@ -87,18 +91,21 @@ npm link
 mzz verify --from-claude --full
 ```
 
+Les sorties du terminal sont fictives.
+
 ```text
-Ready to submit verification to Mozhenzhen (https://mozhenzhen.com):
+Ready to submit verification to https://mozhenzhen.com:
   Config source : claude-settings
   Endpoint host : api.example.com
-  API Key       : sk-a****5678 (never stored or logged)
+  API Key       : sk-a****5678 (masked preview)
   Models        : claude-sonnet-4-6
   Plan          : Full Checkup
-Proceed? [Y/n] y
+Real API calls. Each provider may charge for usage. Full and extended checks use more tokens.
+Proceed? [y/N] y
   claude-sonnet-4-6: Échantillonnage indépendant (40%)
   claude-sonnet-4-6: Terminé (100%)
 
-=== Mozhenzhen Verification Report: MZZR20261223A01 ===
+=== Mozhenzhen Verification Report: EXAMPLE-A ===
 Provider : RelayExampleA (default)
 Model    : Claude Sonnet 4.6  [Full Checkup]
 Verdict  : Identité concordante (model 98/100, brand 100/100)
@@ -110,7 +117,7 @@ Cache    : normal (96%)
 Context  : 200K Réussi
 Thinking : Signature valide
 Clients  : Claude Code: OK | Cursor: OK
-Report   : https://mozhenzhen.com/reports/MZZR20261223A01
+Report   : …
 ```
 
 ---
@@ -120,7 +127,7 @@ Report   : https://mozhenzhen.com/reports/MZZR20261223A01
 ```mermaid
 flowchart LR
     A["Lecture des paramètres ou de la configuration locale<br/>--url/--key ou --from-claude/--from-codex/--from-gemini/--from-env"] --> B["Aperçu local masqué et confirmation<br/>Affiche host et sk-a****5678, sans écriture disque ni journalisation"]
-    B -->|"Connexion HTTPS directe après confirmation utilisateur [Y/n]"| C["POST mozhenzhen.com/api/mzz/verification-jobs<br/>La clé n'est transmise que pour cette soumission de vérification"]
+    B -->|"Connexion HTTPS directe après confirmation utilisateur [y/N]"| C["POST /api/mzz/verification-models (0–1)<br/>POST /api/mzz/verification-jobs"]
     C --> D["Moteur de vérification Mozhenzhen<br/>Échantillonnages indépendants multiples comparés aux échantillons officiels de référence"]
     D -->|"Interrogation de progression via status_token uniquement"| E["Résumé structuré en terminal et rapport public masqué<br/>https://mozhenzhen.com/reports/..."]
 ```
@@ -139,7 +146,7 @@ mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claud
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full
 
 # Teste aussi les paliers de contexte très long 400K / 1M et sort au format JSON (facile à intégrer dans des scripts ou la CI)
-mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --yes --json
+mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --json
 
 # Vérifie plusieurs modèles en même temps (séparés par des virgules) ; si --model est omis, liste d'abord les modèles vérifiables du point de terminaison pour sélection interactive
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6,claude-opus-4-6
@@ -155,19 +162,19 @@ mzz verify --from-env
 
 ```bash
 # Comparaison directe de 2–3 rapports publics existants (ID de rapport ou URL complète acceptés)
-mzz compare MZZR20261223A01 MZZR20261223B02
+mzz compare MZZR20261223124529D8FACE MZZR202612231134494DC436
 
 # Teste le même modèle en parallèle chez deux fournisseurs API, puis affiche automatiquement un tableau comparatif terminal et un lien de comparaison côte à côte sur le web
 mzz compare \
   --url-a https://relay-a.example/v1 --key-a sk-key-a \
   --url-b https://relay-b.example/v1 --key-b sk-key-b \
-  --model claude-sonnet-4-6 --full --yes
+  --model claude-sonnet-4-6 --full
 ```
 
-Exemple de sortie du tableau comparatif dans le terminal :
+Les rapports publics sont accessibles sans clé. Les sorties du terminal sont fictives.
 
 ```text
-Report ID      | MZZR20261223A01           | MZZR20261223B02
+Report ID      | EXAMPLE-A                 | EXAMPLE-B
 ---------------+---------------------------+---------------------------
 Provider       | RelayExampleA (default)   | RelayExampleB (discount)
 Model          | Claude Sonnet 4.6         | Claude Sonnet 4.6
@@ -181,14 +188,14 @@ Context Window | 200K Réussi               | 128K Réussi
 Thinking/Sig   | Signature valide          | Signature valide
 Vision / PDF   | -                         | -
 
-Side-by-side web view: https://mozhenzhen.com/reports/compare?ids=MZZR20261223A01,MZZR20261223B02
+Side-by-side web view: …
 ```
 
 ### 3. Lire n'importe quel rapport public dans le terminal (`mzz report`)
 
 ```bash
-mzz report MZZR20261223A01
-mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
+mzz report MZZR20261223124529D8FACE
+mzz report https://mozhenzhen.com/reports/MZZR20261223124529D8FACE --json
 ```
 
 <details>
@@ -208,7 +215,7 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 | `--from-claude` | Lecture de l'endpoint, de la clé et du modèle par défaut depuis le fichier local `~/.claude/settings.json` |
 | `--from-codex` | Lecture depuis le fichier local `~/.codex/config.toml` et les variables d'environnement `env_key` correspondantes (identification automatique de `wire_api = "responses"`) |
 | `--from-gemini` | Lecture depuis le fichier local `~/.gemini/.env` et les variables d'environnement correspondantes |
-| `--yes`, `-y` | Ignore la confirmation interactive `[Y/n]` (pour les scripts ou la CI) |
+| `--yes`, `-y` | Ignore la confirmation interactive `[y/N]` (pour les scripts ou la CI) |
 | `--json` | Sortie des résultats au format JSON structuré dans `stdout` |
 | `--site <url>` | Remplace l'adresse du site Mozhenzhen (par défaut `https://mozhenzhen.com`, également modifiable via les variables d'environnement `MZZ_SITE_URL` / `MZZ_API_BASE`) |
 | `-h`, `--help` | Affiche l'aide complète de la commande |
@@ -220,17 +227,19 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 ## Sécurité, confidentialité et principes de vérification
 
 - **Strictement isolé du MCP en lecture seule sans clé** : le MCP public de Mozhenzhen ([`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill) / `https://mozhenzhen.com/api/mzz/mcp`) reste 100 % sans clé et en lecture seule. Ce CLI est un client de vérification actif indépendant : il ne se connecte en HTTPS directement à `https://mozhenzhen.com/api/mzz/verification-jobs` que lorsque vous exécutez `mzz verify` ou `mzz compare` en ligne (si `--model` est omis, il appelle d'abord `/api/mzz/verification-models` pour récupérer la liste des modèles vérifiables sous cet endpoint).
-- **Confirmation explicite de masquage et blocage hors TTY** : avec `--from-claude`, `--from-codex`, `--from-gemini` ou `--from-env`, le CLI ne lit que la source unique que vous avez explicitement désignée et filtre automatiquement les clés de type placeholder courantes ; avant l'envoi, il affiche dans `stderr` le domaine cible et un aperçu masqué de la clé (`sk-a****5678`). En terminal interactif, la confirmation `[Y/n]` est requise ; en environnement non TTY, l'exécution est interrompue si `--yes` n'est pas explicitement fourni, afin d'éviter toute fuite accidentelle de clé.
+- **Confirmation explicite de masquage et blocage hors TTY** : avec `--from-claude`, `--from-codex`, `--from-gemini` ou `--from-env`, le CLI ne lit que la source unique que vous avez explicitement désignée et filtre automatiquement les clés de type placeholder courantes ; avant l'envoi, il affiche dans `stderr` le domaine cible et un aperçu masqué de la clé (`sk-a****5678`). En terminal interactif, la confirmation `[y/N]` est requise ; en environnement non TTY, l'exécution est interrompue si `--yes` n'est pas explicitement fourni, afin d'éviter toute fuite accidentelle de clé.
 - **Aucune écriture sur disque, rapports publics automatiquement masqués** : cet outil n'écrit jamais la clé API dans un fichier local ni dans un journal ; après la soumission d'une tâche, l'interrogation de progression ne transporte que le `status_token` de la session et ne renvoie plus la clé ; les rapports de vérification publics générés masquent automatiquement la clé API, le chemin de l'endpoint d'origine ainsi que le contenu brut des échantillons de conversation. Pour les fournisseurs API que vous connaissez peu, il reste recommandé d'utiliser une clé API de test dédiée ou à faible solde.
 - **Principes de vérification rigoureux et objectifs** : la vérification repose sur un **échantillonnage indépendant multi-tours** comparé aux **échantillons de référence officiels** ; les conclusions distinguent strictement « identité concordante », « identité non concordante » et « indéterminé ». En cas de non-concordance d'identité, seules les conclusions publiques sont présentées telles quelles, sans supposition infondée sur le modèle sous-jacent, et aucune note de latence ou de stabilité du fournisseur API n'est publiée.
 
 ---
 ## Écosystème open source de Mozhenzhen
 
+> **Données au · 2026-12-23** · [Tableaux mis à jour chaque jour](https://github.com/mozhenzhen/ai-pricing-and-free-quota/tree/main/data)
+
 | Dépôt / Point d'entrée | Positionnement | Cas d'usage |
 | :--- | :--- | :--- |
 | **[`mozhenzhen/mozhenzhen`](https://github.com/mozhenzhen)** | Page d'accueil de la marque | Découvrir rapidement l'ensemble des capacités du site Mozhenzhen (couvrant `10,900+` fournisseurs API et `1,300+` fiches de modèles publiques) ainsi que le point d'entrée pour les partenariats open source |
-| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | Dépôt de données publiques de comparaison des prix, synchronisé quotidiennement | Consulter les tableaux de données sur `141` forfaits en vente, `124` quotas officiels gratuits, `102` relais gratuits et `30` crédits cloud pour startups sans prise de participation |
+| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | Dépôt de données publiques de comparaison des prix, synchronisé quotidiennement | Consulter les tableaux de données sur `143` forfaits en vente, `124` quotas officiels gratuits, `103` relais gratuits et `30` crédits cloud pour startups sans prise de participation |
 | **[`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill)** | Agent Skill et MCP officiels | Intégrer `22` outils de requête publique en lecture seule et sans clé pour Claude Code / Cursor / Codex / OpenClaw |
 | **[`mozhenzhen.com/verify`](https://mozhenzhen.com/fr/verify)** | Vérification de modèles et comparaison de rapports en version web | Lancer une vérification de modèles dans le navigateur ou ouvrir la [comparaison de rapports côte à côte](https://mozhenzhen.com/fr/reports/compare) pour la partager avec votre équipe |
 

@@ -1,6 +1,6 @@
 {
   "name": "mozhenzhen-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lightweight, zero-dependency CLI to verify AI API relays (authenticity, hidden input, prompt caching, context window & coding-tool compatibility) via Mozhenzhen (模真真).",
   "type": "module",
   "license": "MIT",

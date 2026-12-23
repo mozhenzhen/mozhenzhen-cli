@@ -29,6 +29,7 @@ function parseArgs(argv) {
       flags.yes = true;
     } else if (token.startsWith('--')) {
       const eq = token.indexOf('=');
+      if (token.startsWith('--yes=')) throw new Error('Use --yes without a value to confirm.');
       if (eq > 0) {
         flags[token.slice(2, eq)] = token.slice(eq + 1);
       } else {
@@ -70,35 +71,43 @@ Verify options:
   --from-claude           Auto-read from ~/.claude/settings.json
   --from-codex            Auto-read from ~/.codex/config.toml + env key
   --from-gemini           Auto-read from ~/.gemini/.env + env key
-  --yes, -y               Skip interactive confirmation prompt
+  --yes, -y               Authorize key submission and provider charges without prompting
   --json                  Print raw JSON result to stdout
   --site <url>            Override Mozhenzhen site URL (default: https://mozhenzhen.com)
 
 Privacy & isolation:
   Completely separate from Mozhenzhen's keyless read-only MCP (mozhenzhen-skill).
-  Your API key is sent over HTTPS directly to mozhenzhen.com/api/mzz/verification-jobs
-  for this single run only and is never stored on disk or shown in public reports.`);
+  Your key goes to the displayed API host for model discovery (if needed) and verification.
+  Verification makes real API calls. Your provider may charge for usage.
+  Public report lookups do not submit a key or start a verification.`);
 }
 
-async function confirmSend({ endpoint, apiKey, models, full, source, yes }) {
-  const host = (() => {
-    try { return new URL(endpoint).host; } catch { return endpoint; }
-  })();
-  console.error('');
-  console.error('Ready to submit verification to Mozhenzhen (https://mozhenzhen.com):');
-  if (source) console.error(`  Config source : ${source}`);
-  console.error(`  Endpoint host : ${host}`);
-  console.error(`  API Key       : ${maskSecret(apiKey)} (never stored or logged)`);
-  console.error(`  Models        : ${models.join(', ')}`);
-  console.error(`  Plan          : ${full ? 'Full Checkup' : 'Standard Verification'}`);
-  if (yes) return true;
-  if (!input.isTTY) {
+async function confirmSend(connections, { apiBase, yes, full, contextExtended }, discovery = false) {
+  if (!yes && !input.isTTY) {
     throw new Error('Refusing to send API key without confirmation in non-TTY mode. Pass --yes to confirm.');
   }
+  const destination = new URL(apiBase).origin;
+  const action = discovery ? 'model lookup' : 'verification';
+  console.error(`Ready to submit ${action} to ${destination}:`);
+  for (const { endpoint, apiKey, models, source } of connections) {
+    if (!endpoint) throw new Error('Missing endpoint URL.');
+    if (!apiKey) throw new Error('Missing API key.');
+    if (source) console.error(`  Config source : ${source}`);
+    console.error(`  Endpoint host : ${new URL(endpoint).host}`);
+    console.error(`  API Key       : ${maskSecret(apiKey)} (masked preview)`);
+    if (!discovery) console.error(`  Models        : ${models.join(', ')}`);
+  }
+  if (discovery) {
+    console.error('Model lookup sends your key. Verification requires separate confirmation.');
+  } else {
+    console.error(`  Plan          : ${full ? 'Full Checkup' : 'Standard Verification'}${full && contextExtended ? ' + extended context' : ''}`);
+    console.error('Real API calls. Each provider may charge for usage. Full and extended checks use more tokens.');
+  }
+  if (yes) return;
   const rl = createInterface({ input, output: process.stderr });
   try {
-    const answer = (await rl.question('Proceed? [Y/n] ')).trim().toLowerCase();
-    return answer === '' || answer === 'y' || answer === 'yes';
+    const answer = (await rl.question('Proceed? [y/N] ')).trim().toLowerCase();
+    if (answer !== 'y' && answer !== 'yes') throw new Error('Aborted.');
   } finally {
     rl.close();
   }
@@ -125,61 +134,52 @@ function resolveConnectionFromFlags(flags) {
     apiKey,
     models,
     protocol,
+    manualModelEntry: models.length > 0,
   };
 }
 
-async function runVerifyOne({ endpoint, apiKey, models, full, contextExtended, clientCompat, protocol, groupName, source, yes, siteBase, apiBase, silent = false }) {
-  if (!endpoint) throw new Error('Missing --url (or use --from-env / --from-claude / --from-codex / --from-gemini).');
-  if (!apiKey) throw new Error('Missing --key (or set the matching env var / config).');
-
-  let targetModels = [...models];
-  let manualModelEntry = false;
-  if (!targetModels.length) {
-    if (!silent) console.error('Fetching available verifiable models from endpoint...');
-    const catalog = await fetchVerificationModels({ endpointUrl: endpoint, apiKey, apiBase });
-    const verifiable = (catalog?.items || []).filter((item) => item?.verifiable !== false && item?.model_code);
-    if (!verifiable.length) {
-      throw new Error('No verifiable models returned by endpoint. Pass --model <model_code> explicitly.');
-    }
-    if (!input.isTTY || yes) {
-      console.error('Available verifiable models:');
-      for (const item of verifiable.slice(0, 25)) {
-        console.error(`  - ${item.model_code}`);
-      }
-      throw new Error('Specify --model <model_code> to start verification.');
-    }
-    const rl = createInterface({ input, output: process.stderr });
-    try {
-      verifiable.slice(0, 15).forEach((item, idx) => {
-        console.error(`  [${idx + 1}] ${item.model_code}`);
-      });
-      const pick = (await rl.question('Choose model number or type model code: ')).trim();
-      const index = Number(pick);
-      if (Number.isInteger(index) && index >= 1 && index <= verifiable.length) {
-        targetModels = [String(verifiable[index - 1].model_code)];
-      } else if (pick) {
-        targetModels = [pick];
-        manualModelEntry = true;
-      } else {
-        throw new Error('No model selected.');
-      }
-    } finally {
-      rl.close();
-    }
-  } else {
-    manualModelEntry = true;
+async function selectModels(connection, options) {
+  const { endpoint, apiKey, models } = connection;
+  if (models.length) return;
+  await confirmSend([connection], options, true);
+  const { apiBase, yes } = options;
+  const catalog = await fetchVerificationModels({ endpointUrl: endpoint, apiKey, apiBase });
+  const verifiable = (catalog?.items || []).filter((item) => item?.verifiable !== false && item?.model_code);
+  if (!verifiable.length) {
+    throw new Error('No verifiable models returned by endpoint. Pass --model <model_code> explicitly.');
   }
-
-  const ok = await confirmSend({ endpoint, apiKey, models: targetModels, full, source, yes });
-  if (!ok) {
-    console.error('Aborted.');
-    process.exit(1);
+  if (!input.isTTY || yes) {
+    console.error('Available verifiable models:');
+    for (const item of verifiable.slice(0, 25)) {
+      console.error(`  - ${item.model_code}`);
+    }
+    throw new Error('Specify --model <model_code> to start verification.');
   }
+  const rl = createInterface({ input, output: process.stderr });
+  try {
+    verifiable.slice(0, 15).forEach((item, idx) => {
+      console.error(`  [${idx + 1}] ${item.model_code}`);
+    });
+    const pick = (await rl.question('Choose model number or type model code: ')).trim();
+    const index = Number(pick);
+    if (Number.isInteger(index) && index >= 1 && index <= verifiable.length) {
+      connection.models = [String(verifiable[index - 1].model_code)];
+    } else if (pick) {
+      connection.models = [pick];
+      connection.manualModelEntry = true;
+    } else {
+      throw new Error('No model selected.');
+    }
+  } finally {
+    rl.close();
+  }
+}
 
+async function runVerifyOne({ endpoint, apiKey, models, manualModelEntry }, { full, contextExtended, clientCompat, protocol, groupName, siteBase, apiBase }) {
   const created = await createVerificationJobs({
     endpointUrl: endpoint,
     apiKey,
-    models: targetModels,
+    models,
     full,
     contextExtended,
     clientCompat,
@@ -199,7 +199,6 @@ async function runVerifyOne({ endpoint, apiKey, models, full, contextExtended, c
     statusToken,
     apiBase,
     onProgress(items) {
-      if (silent) return;
       const line = items
         .map((job) => {
           const pct = Number(job?.metadata_json?.progress_percent || 0);
@@ -249,22 +248,23 @@ async function main() {
     return;
   }
 
+  const options = {
+    full: Boolean(flags.full),
+    contextExtended: Boolean(flags['extended-context']),
+    clientCompat: !flags['no-compat'],
+    protocol: String(flags.protocol || 'auto'),
+    yes: flags.yes === true,
+    siteBase,
+    apiBase,
+  };
+
   if (command === 'verify') {
     const conn = resolveConnectionFromFlags(flags);
-    const results = await runVerifyOne({
-      endpoint: conn.endpoint,
-      apiKey: conn.apiKey,
-      models: conn.models,
-      full: Boolean(flags.full),
-      contextExtended: Boolean(flags['extended-context']),
-      clientCompat: !flags['no-compat'],
-      protocol: conn.protocol,
-      groupName: String(flags.group || ''),
-      source: conn.source,
-      yes: Boolean(flags.yes),
-      siteBase,
-      apiBase,
-    });
+    options.protocol = conn.protocol;
+    options.groupName = String(flags.group || '');
+    await selectModels(conn, options);
+    await confirmSend([conn], options);
+    const results = await runVerifyOne(conn, options);
     if (flags.json) {
       console.log(JSON.stringify(results.map((r) => r.summary || { state: r.job.state, error: r.job?.metadata_json?.failure_reason }), null, 2));
       return;
@@ -288,36 +288,15 @@ async function main() {
     if (flags['url-a'] && flags['url-b']) {
       const model = String(flags.model || '').trim();
       if (!model) throw new Error('Comparing two live endpoints requires --model <model_code>.');
-      const [resA, resB] = await Promise.all([
-        runVerifyOne({
-          endpoint: cleanEndpointUrl(flags['url-a']),
-          apiKey: String(flags['key-a'] || '').trim(),
-          models: [model],
-          full: Boolean(flags.full),
-          contextExtended: Boolean(flags['extended-context']),
-          clientCompat: !flags['no-compat'],
-          protocol: String(flags.protocol || 'auto'),
-          groupName: '',
-          source: 'endpoint-a',
-          yes: Boolean(flags.yes),
-          siteBase,
-          apiBase,
-        }),
-        runVerifyOne({
-          endpoint: cleanEndpointUrl(flags['url-b']),
-          apiKey: String(flags['key-b'] || '').trim(),
-          models: [model],
-          full: Boolean(flags.full),
-          contextExtended: Boolean(flags['extended-context']),
-          clientCompat: !flags['no-compat'],
-          protocol: String(flags.protocol || 'auto'),
-          groupName: '',
-          source: 'endpoint-b',
-          yes: Boolean(flags.yes),
-          siteBase,
-          apiBase,
-        }),
-      ]);
+      const connections = ['a', 'b'].map(side => ({
+        endpoint: cleanEndpointUrl(flags[`url-${side}`]),
+        apiKey: String(flags[`key-${side}`] || '').trim(),
+        models: [model],
+        manualModelEntry: true,
+        source: `endpoint-${side}`,
+      }));
+      await confirmSend(connections, options);
+      const [resA, resB] = await Promise.all(connections.map(conn => runVerifyOne(conn, options)));
       const summaries = [resA[0]?.summary, resB[0]?.summary].filter(Boolean);
       if (flags.json) console.log(JSON.stringify(summaries, null, 2));
       else console.log(`\n${formatCompareTable(summaries, siteBase)}`);

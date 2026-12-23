@@ -48,13 +48,17 @@
 
 > **中立立場**：對使用者免費 · 自身不賣 AI 服務 · 排名不收錢 · 來源可核對
 
+> **模真真不收驗真費。實際呼叫會消耗你的 API 額度，中轉服務商可能收費。全面體檢和超長上下文用量更大，雙站比較會分別消耗兩家的額度。**
+>
+> 未選模型時，先確認傳送金鑰查詢清單，再確認驗真。直接按 Enter 取消，只有明確授權時才用 `--yes` 略過確認。
+
 ---
 
 ## 為什麼用命令列驗真
 
 | 零外部依賴，原始碼透明 | 本機設定自動識別 | 傳送前顯式脫敏確認 | 全面體檢與同螢幕橫向對比 |
 | :--- | :--- | :--- | :--- |
-| 不引入任何第三方 npm 套件，僅用 Node.js ≥ 18 內建標準函式庫，全部邏輯清晰分布於 `bin/` 與 `lib/`，使用前可直接通讀稽核。 | 支援按需讀取目前環境變數、Claude Code（`~/.claude/settings.json`）、Codex（`~/.codex/config.toml`）與 Gemini CLI（`~/.gemini/.env`），自動過濾佔位符金鑰。 | 傳送前先在終端機展示目標網域與脫敏預覽（如 `sk-a****5678`），等待 `[Y/n]` 確認；非互動環境未傳 `--yes` 直接拒絕傳送。 | 支援多輪獨立取樣比對官方基準樣本、隱藏輸入與隱形浮水印排查、快取計費與上下文長度實測、程式設計工具相容性檢測及雙站並發橫向對比。 |
+| 不引入任何第三方 npm 套件，僅用 Node.js ≥ 18 內建標準函式庫，全部邏輯清晰分布於 `bin/` 與 `lib/`，使用前可直接通讀稽核。 | 支援按需讀取目前環境變數、Claude Code（`~/.claude/settings.json`）、Codex（`~/.codex/config.toml`）與 Gemini CLI（`~/.gemini/.env`），自動過濾佔位符金鑰。 | 傳送前先在終端機展示目標網域與脫敏預覽（如 `sk-a****5678`），等待 `[y/N]` 確認；非互動環境未傳 `--yes` 直接拒絕傳送。 | 支援多輪獨立取樣比對官方基準樣本、隱藏輸入與隱形浮水印排查、快取計費與上下文長度實測、程式設計工具相容性檢測及雙站並發橫向對比。 |
 
 ---
 
@@ -87,18 +91,21 @@ npm link
 mzz verify --from-claude --full
 ```
 
+以下終端輸出為模擬範例。
+
 ```text
-Ready to submit verification to Mozhenzhen (https://mozhenzhen.com):
+Ready to submit verification to https://mozhenzhen.com:
   Config source : claude-settings
   Endpoint host : api.example.com
-  API Key       : sk-a****5678 (never stored or logged)
+  API Key       : sk-a****5678 (masked preview)
   Models        : claude-sonnet-4-6
   Plan          : Full Checkup
-Proceed? [Y/n] y
+Real API calls. Each provider may charge for usage. Full and extended checks use more tokens.
+Proceed? [y/N] y
   claude-sonnet-4-6: 獨立採樣 (40%)
   claude-sonnet-4-6: 完成 (100%)
 
-=== Mozhenzhen Verification Report: MZZR20261223A01 ===
+=== Mozhenzhen Verification Report: EXAMPLE-A ===
 Provider : RelayExampleA (default)
 Model    : Claude Sonnet 4.6  [Full Checkup]
 Verdict  : 身分一致 (model 98/100, brand 100/100)
@@ -110,7 +117,7 @@ Cache    : normal (96%)
 Context  : 200K 通過
 Thinking : 簽章正常
 Clients  : Claude Code: OK | Cursor: OK
-Report   : https://mozhenzhen.com/reports/MZZR20261223A01
+Report   : …
 ```
 
 ---
@@ -120,7 +127,7 @@ Report   : https://mozhenzhen.com/reports/MZZR20261223A01
 ```mermaid
 flowchart LR
     A["本機參數或設定讀取<br/>--url/--key 或 --from-claude/--from-codex/--from-gemini/--from-env"] --> B["本機去識別化預覽與確認<br/>顯示 host 與 sk-a****5678，不寫入磁碟、不寫日誌"]
-    B -->|"使用者確認 [Y/n] 後 HTTPS 直連"| C["POST mozhenzhen.com/api/mzz/verification-jobs<br/>僅當次驗真提交攜帶金鑰"]
+    B -->|"使用者確認 [y/N] 後 HTTPS 直連"| C["POST /api/mzz/verification-models (0–1)<br/>POST /api/mzz/verification-jobs"]
     C --> D["模真真驗真引擎<br/>多輪獨立採樣比對官方基準樣本"]
     D -->|"僅用 status_token 輪詢進度"| E["終端機結構化摘要與去識別化公開報告<br/>https://mozhenzhen.com/reports/..."]
 ```
@@ -139,7 +146,7 @@ mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claud
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full
 
 # 加測 400K / 1M 超長上下文件位，並以 JSON 格式輸出（便於接入腳本或 CI）
-mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --yes --json
+mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6 --full --extended-context --json
 
 # 同時驗多個模型（逗號分隔）；省略 --model 時將先列出端點下的可驗模型供互動選擇
 mzz verify --url https://api.example.com/v1 --key sk-your-test-key --model claude-sonnet-4-6,claude-opus-4-6
@@ -155,19 +162,19 @@ mzz verify --from-env
 
 ```bash
 # 直接比對 2–3 份已有公開報告（支援報告 ID 或完整報告 URL）
-mzz compare MZZR20261223A01 MZZR20261223B02
+mzz compare MZZR20261223124529D8FACE MZZR202612231134494DC436
 
 # 並行對兩家中轉服務商測同一模型，結束後自動輸出終端機對比表與網頁同屏對比連結
 mzz compare \
   --url-a https://relay-a.example/v1 --key-a sk-key-a \
   --url-b https://relay-b.example/v1 --key-b sk-key-b \
-  --model claude-sonnet-4-6 --full --yes
+  --model claude-sonnet-4-6 --full
 ```
 
-終端機對比表輸出範例：
+公開報告可直接讀取，無需金鑰。以下終端輸出為模擬範例。
 
 ```text
-Report ID      | MZZR20261223A01         | MZZR20261223B02
+Report ID      | EXAMPLE-A               | EXAMPLE-B
 ---------------+-------------------------+--------------------------
 Provider       | RelayExampleA (default) | RelayExampleB (discount)
 Model          | Claude Sonnet 4.6       | Claude Sonnet 4.6
@@ -181,14 +188,14 @@ Context Window | 200K 通過               | 128K 通過
 Thinking/Sig   | 簽章正常                | 簽章正常
 Vision / PDF   | -                       | -
 
-Side-by-side web view: https://mozhenzhen.com/reports/compare?ids=MZZR20261223A01,MZZR20261223B02
+Side-by-side web view: …
 ```
 
 ### 3. 在終端機讀取任意公開報告（`mzz report`）
 
 ```bash
-mzz report MZZR20261223A01
-mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
+mzz report MZZR20261223124529D8FACE
+mzz report https://mozhenzhen.com/reports/MZZR20261223124529D8FACE --json
 ```
 
 <details>
@@ -208,7 +215,7 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 | `--from-claude` | 從本機 `~/.claude/settings.json` 讀取端點、金鑰與預設模型 |
 | `--from-codex` | 從本機 `~/.codex/config.toml` 與對應 `env_key` 環境變數讀取（自動識別 `wire_api = "responses"`） |
 | `--from-gemini` | 從本機 `~/.gemini/.env` 與對應環境變數讀取 |
-| `--yes`, `-y` | 跳過互動式 `[Y/n]` 確認（用於指令碼或 CI） |
+| `--yes`, `-y` | 跳過互動式 `[y/N]` 確認（用於指令碼或 CI） |
 | `--json` | 以結構化 JSON 輸出結果到 `stdout` |
 | `--site <url>` | 覆寫模真真站點位址（預設 `https://mozhenzhen.com`，也可透過 `MZZ_SITE_URL` / `MZZ_API_BASE` 環境變數覆寫） |
 | `-h`, `--help` | 列印完整指令說明資訊 |
@@ -220,17 +227,19 @@ mzz report https://mozhenzhen.com/reports/MZZR20261223A01 --json
 ## 安全、隱私與驗真標準
 
 - **與免金鑰唯讀 MCP 嚴格隔離**：模真真公開 MCP（[`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill) / `https://mozhenzhen.com/api/mzz/mcp`）保持 100% 免金鑰、純唯讀。本 CLI 是獨立的主動驗真用戶端，僅在你執行 `mzz verify` 或線上 `mzz compare` 時，透過 HTTPS 直連 `https://mozhenzhen.com/api/mzz/verification-jobs`（若省略 `--model`，會先呼叫 `/api/mzz/verification-models` 拉取該端點下的可驗模型列表）。
-- **顯式脫敏確認與非 TTY 攔截**：使用 `--from-claude`、`--from-codex`、`--from-gemini` 或 `--from-env` 時，CLI 僅讀取你明確指定的單一來源，自動過濾常見佔位符金鑰；傳送前會在 `stderr` 展示目標網域與脫敏金鑰預覽（`sk-a****5678`），互動終端機需確認 `[Y/n]`，非 TTY 環境下若未顯式傳入 `--yes` 會直接中止，防止意外外傳金鑰。
+- **顯式脫敏確認與非 TTY 攔截**：使用 `--from-claude`、`--from-codex`、`--from-gemini` 或 `--from-env` 時，CLI 僅讀取你明確指定的單一來源，自動過濾常見佔位符金鑰；傳送前會在 `stderr` 展示目標網域與脫敏金鑰預覽（`sk-a****5678`），互動終端機需確認 `[y/N]`，非 TTY 環境下若未顯式傳入 `--yes` 會直接中止，防止意外外傳金鑰。
 - **不落盤、公開報告自動脫敏**：本工具不會把 API Key 寫入任何本機檔案或日誌；提交任務後的進度輪詢僅攜帶當次 `status_token`，不再重複傳送金鑰；生成的公開驗真報告會自動隱藏 API Key、原始端點路徑以及原始取樣對話內容。針對不熟悉的中轉服務商，仍建議使用低餘額或專用測試 API Key。
 - **嚴謹客觀的驗真標準**：驗真基於**多輪獨立取樣**與**官方基準樣本**比對；結論嚴格區分「身分一致」「身分不符」與「無法判斷」，驗出「身分不符」時僅如實呈現公開結論，不對底層型號作無依據猜測，亦不公布中轉服務商時延或穩定性評分。
 
 ---
 ## 模真真開源生態
 
+> **資料快照 · 2026-12-23** · [每日更新的資料表](https://github.com/mozhenzhen/ai-pricing-and-free-quota/tree/main/data)
+
 | 儲存庫 / 入口 | 定位 | 適用場景 |
 | :--- | :--- | :--- |
 | **[`mozhenzhen/mozhenzhen`](https://github.com/mozhenzhen)** | 品牌主頁 | 快速了解模真真全站能力（涵蓋 `10,900+` 中轉服務商與 `1,300+` 公開模型檔案）與開源夥伴合作入口 |
-| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | 每日同步公開比價資料庫 | 查閱 `141` 款在售方案、`124` 項官方免費額度、`102` 個公益站與 `30` 項無股權創業雲額度資料表 |
+| **[`mozhenzhen/ai-pricing-and-free-quota`](https://github.com/mozhenzhen/ai-pricing-and-free-quota)** | 每日同步公開比價資料庫 | 查閱 `143` 款在售方案、`124` 項官方免費額度、`103` 個公益站與 `30` 項無股權創業雲額度資料表 |
 | **[`mozhenzhen/mozhenzhen-skill`](https://github.com/mozhenzhen/mozhenzhen-skill)** | 官方 Agent Skill 與 MCP | 為 Claude Code / Cursor / Codex / OpenClaw 接入 `22` 項免金鑰唯讀公開查詢工具 |
 | **[`mozhenzhen.com/verify`](https://mozhenzhen.com/zh-hant/verify)** | 網頁版模型驗真與報告對比 | 在瀏覽器發起模型驗真或開啟 [報告同屏對比](https://mozhenzhen.com/zh-hant/reports/compare) 分享給團隊 |
 
