@@ -49,7 +49,7 @@ function parseArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`MoZhenZhen CLI (mzz) — Verify AI API relays from your terminal
+  console.log(`Mozhenzhen CLI (mzz) — Verify AI API relays from your terminal
 
 Usage:
   mzz verify [options]                 Run model authenticity & checkup on an API endpoint
@@ -72,10 +72,10 @@ Verify options:
   --from-gemini           Auto-read from ~/.gemini/.env + env key
   --yes, -y               Skip interactive confirmation prompt
   --json                  Print raw JSON result to stdout
-  --site <url>            Override MoZhenZhen site URL (default: https://mozhenzhen.com)
+  --site <url>            Override Mozhenzhen site URL (default: https://mozhenzhen.com)
 
 Privacy & isolation:
-  Completely separate from MoZhenZhen's keyless read-only MCP (mozhenzhen-skill).
+  Completely separate from Mozhenzhen's keyless read-only MCP (mozhenzhen-skill).
   Your API key is sent over HTTPS directly to mozhenzhen.com/api/mzz/verification-jobs
   for this single run only and is never stored on disk or shown in public reports.`);
 }
@@ -85,7 +85,7 @@ async function confirmSend({ endpoint, apiKey, models, full, source, yes }) {
     try { return new URL(endpoint).host; } catch { return endpoint; }
   })();
   console.error('');
-  console.error('Ready to submit verification to MoZhenZhen (https://mozhenzhen.com):');
+  console.error('Ready to submit verification to Mozhenzhen (https://mozhenzhen.com):');
   if (source) console.error(`  Config source : ${source}`);
   console.error(`  Endpoint host : ${host}`);
   console.error(`  API Key       : ${maskSecret(apiKey)} (never stored or logged)`);

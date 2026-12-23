@@ -1,7 +1,7 @@
 {
   "name": "mozhenzhen-cli",
   "version": "0.1.0",
-  "description": "Lightweight, zero-dependency CLI to verify AI API relays (authenticity, hidden input, prompt caching, context window & coding-tool compatibility) via MoZhenZhen (模真真).",
+  "description": "Lightweight, zero-dependency CLI to verify AI API relays (authenticity, hidden input, prompt caching, context window & coding-tool compatibility) via Mozhenzhen (模真真).",
   "type": "module",
   "license": "MIT",
   "bin": {
@@ -12,7 +12,8 @@
     "bin/",
     "lib/",
     "README.md",
-    "README.zh-CN.md",
+    "docs/i18n/",
+    "assets/",
     "LICENSE"
   ],
   "engines": {
